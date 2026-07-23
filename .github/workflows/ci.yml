@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build universal macOS app
+    runs-on: macos-14
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: ./Scripts/build-app.sh
+
+      - name: Verify app
+        run: |
+          codesign --verify --deep --strict --verbose=2 build/FKCommdX.app
+          lipo build/FKCommdX.app/Contents/MacOS/FKCommdX -verify_arch x86_64 arm64
+          plutil -lint build/FKCommdX.app/Contents/Info.plist
+
+      - name: Package artifact
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent build/FKCommdX.app dist/FKCommdX-universal.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FKCommdX-universal
+          path: dist/FKCommdX-universal.zip
+          if-no-files-found: error
